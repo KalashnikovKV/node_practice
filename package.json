@@ -1,0 +1,42 @@
+{
+  "name": "students-management-api",
+  "version": "1.0.0",
+  "description": "Students Management System with TypeScript, Express, PostgreSQL and Handlebars",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "migrate": "ts-node src/database/migrate.ts",
+    "migrate:undo": "ts-node src/database/migrate.ts --undo"
+  },
+  "keywords": [
+    "typescript",
+    "express",
+    "postgresql",
+    "sequelize",
+    "handlebars"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.18.2",
+    "pg": "^8.11.3",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.35.2",
+    "joi": "^17.11.0",
+    "express-handlebars": "^7.1.2",
+    "dotenv": "^16.3.1",
+    "cors": "^2.8.5"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.10.6",
+    "@types/pg": "^8.10.9",
+    "@types/cors": "^2.8.17",
+    "typescript": "^5.3.3",
+    "ts-node": "^10.9.2",
+    "ts-node-dev": "^2.0.0"
+  }
+}
+
