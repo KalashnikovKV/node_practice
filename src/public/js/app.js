@@ -1,11 +1,31 @@
 const API_URL = '/api/students';
 
 document.addEventListener('DOMContentLoaded', () => {
+    if (!window.authService || !window.authService.isAuthenticated()) {
+        showAuthRequired();
+        return;
+    }
+    
     loadStudents();
     loadStats();
     loadBackupStatus();
     setupFormHandler();
 });
+
+function showAuthRequired() {
+    const content = document.querySelector('.content');
+    if (content) {
+        content.innerHTML = `
+            <div class="card" style="text-align: center; padding: 40px;">
+                <h2>Требуется авторизация</h2>
+                <p>Для работы с системой управления студентами необходимо войти в систему.</p>
+                <button class="btn btn-primary" onclick="showAuthModal('login')" style="margin-top: 20px;">
+                    Войти или Зарегистрироваться
+                </button>
+            </div>
+        `;
+    }
+}
 
 function setupFormHandler() {
     const form = document.getElementById('student-form');
@@ -67,26 +87,39 @@ async function handleFormSubmit(e) {
 }
 
 async function createStudent(data) {
+    if (!window.authService || !window.authService.isAuthenticated()) {
+        throw new Error('Требуется авторизация');
+    }
+
     const normalizedData = {
         ...data,
-        age: typeof data.age === 'string' ? parseInt(data.age, 10) : Number(data.age)
+        age: typeof data.age === 'string' ? parseInt(data.age, 10) : Number(data.age),
+        userId: window.authService.getUser().id
     };
     
     const response = await fetch(API_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: window.authService.getAuthHeaders(),
         body: JSON.stringify(normalizedData)
     });
     
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.details || error.error || 'Ошибка создания студента');
+        if (response.status === 401) {
+            window.authService.logout();
+            throw new Error('Сессия истекла. Пожалуйста, войдите снова.');
+        }
+        throw new Error(error.details || error.message || error.error || 'Ошибка создания студента');
     }
     
     return response.json();
 }
 
 async function updateStudent(id, data) {
+    if (!window.authService || !window.authService.isAuthenticated()) {
+        throw new Error('Требуется авторизация');
+    }
+
     const normalizedData = {
         ...data,
         age: typeof data.age === 'string' ? parseInt(data.age, 10) : Number(data.age)
@@ -94,13 +127,17 @@ async function updateStudent(id, data) {
     
     const response = await fetch(`${API_URL}/${id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: window.authService.getAuthHeaders(),
         body: JSON.stringify(normalizedData)
     });
     
     if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.details || error.error || 'Ошибка обновления студента');
+        if (response.status === 401) {
+            window.authService.logout();
+            throw new Error('Сессия истекла. Пожалуйста, войдите снова.');
+        }
+        throw new Error(error.details || error.message || error.error || 'Ошибка обновления студента');
     }
     
     return response.json();
@@ -108,9 +145,21 @@ async function updateStudent(id, data) {
 
 async function loadStudents() {
     try {
-        const response = await fetch(API_URL);
+        if (!window.authService || !window.authService.isAuthenticated()) {
+            showAuthRequired();
+            return;
+        }
+
+        const response = await fetch(API_URL, {
+            headers: window.authService.getAuthHeaders()
+        });
         
         if (!response.ok) {
+            if (response.status === 401) {
+                window.authService.logout();
+                showAuthRequired();
+                return;
+            }
             throw new Error('Ошибка загрузки студентов');
         }
         
@@ -168,12 +217,22 @@ function renderStudentsList(students) {
 
 async function loadStats() {
     try {
+        if (!window.authService || !window.authService.isAuthenticated()) {
+            return;
+        }
+
+        const headers = window.authService.getAuthHeaders();
         const [statsResponse, studentsResponse] = await Promise.all([
-            fetch(`${API_URL}/average-age`),
-            fetch(API_URL)
+            fetch(`${API_URL}/average-age`, { headers }),
+            fetch(API_URL, { headers })
         ]);
         
         if (!statsResponse.ok || !studentsResponse.ok) {
+            if (statsResponse.status === 401 || studentsResponse.status === 401) {
+                window.authService.logout();
+                showAuthRequired();
+                return;
+            }
             throw new Error('Ошибка загрузки статистики');
         }
         
@@ -220,9 +279,20 @@ async function deleteStudent(id) {
     }
     
     try {
-        const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+        if (!window.authService || !window.authService.isAuthenticated()) {
+            throw new Error('Требуется авторизация');
+        }
+
+        const response = await fetch(`${API_URL}/${id}`, {
+            method: 'DELETE',
+            headers: window.authService.getAuthHeaders()
+        });
         
         if (!response.ok) {
+            if (response.status === 401) {
+                window.authService.logout();
+                throw new Error('Сессия истекла. Пожалуйста, войдите снова.');
+            }
             throw new Error('Ошибка удаления студента');
         }
         
@@ -243,9 +313,20 @@ function resetForm() {
 
 async function loadBackupStatus() {
     try {
-        const response = await fetch('/api/backup/status');
+        if (!window.authService || !window.authService.isAuthenticated()) {
+            return;
+        }
+
+        const response = await fetch('/api/backup/status', {
+            headers: window.authService.getAuthHeaders()
+        });
         
         if (!response.ok) {
+            if (response.status === 401) {
+                window.authService.logout();
+                showAuthRequired();
+                return;
+            }
             throw new Error('Ошибка загрузки статуса бэкапа');
         }
         
@@ -305,6 +386,11 @@ function renderBackupStatus(data) {
 }
 
 async function createBackup() {
+    if (!window.authService || !window.authService.isAuthenticated()) {
+        showError('Требуется авторизация');
+        return;
+    }
+
     const btn = document.getElementById('backup-create-btn');
     const originalText = btn.textContent;
     
@@ -313,10 +399,15 @@ async function createBackup() {
         btn.textContent = 'Создание...';
         
         const response = await fetch('/api/backup/create', {
-            method: 'POST'
+            method: 'POST',
+            headers: window.authService.getAuthHeaders()
         });
         
         if (!response.ok) {
+            if (response.status === 401) {
+                window.authService.logout();
+                throw new Error('Сессия истекла. Пожалуйста, войдите снова.');
+            }
             const error = await response.json();
             throw new Error(error.message || error.error || 'Ошибка создания бэкапа');
         }
@@ -334,11 +425,21 @@ async function createBackup() {
 
 async function startBackup() {
     try {
+        if (!window.authService || !window.authService.isAuthenticated()) {
+            showError('Требуется авторизация');
+            return;
+        }
+
         const response = await fetch('/api/backup/start', {
-            method: 'POST'
+            method: 'POST',
+            headers: window.authService.getAuthHeaders()
         });
         
         if (!response.ok) {
+            if (response.status === 401) {
+                window.authService.logout();
+                throw new Error('Сессия истекла. Пожалуйста, войдите снова.');
+            }
             const error = await response.json();
             throw new Error(error.message || 'Ошибка запуска бэкапа');
         }
@@ -353,11 +454,21 @@ async function startBackup() {
 
 async function stopBackup() {
     try {
+        if (!window.authService || !window.authService.isAuthenticated()) {
+            showError('Требуется авторизация');
+            return;
+        }
+
         const response = await fetch('/api/backup/stop', {
-            method: 'POST'
+            method: 'POST',
+            headers: window.authService.getAuthHeaders()
         });
         
         if (!response.ok) {
+            if (response.status === 401) {
+                window.authService.logout();
+                throw new Error('Сессия истекла. Пожалуйста, войдите снова.');
+            }
             const error = await response.json();
             throw new Error(error.message || 'Ошибка остановки бэкапа');
         }
@@ -381,9 +492,20 @@ function showSuccess(message) {
 
 async function loadBackupList() {
     try {
-        const response = await fetch('/api/backup/list');
+        if (!window.authService || !window.authService.isAuthenticated()) {
+            return;
+        }
+
+        const response = await fetch('/api/backup/list', {
+            headers: window.authService.getAuthHeaders()
+        });
         
         if (!response.ok) {
+            if (response.status === 401) {
+                window.authService.logout();
+                showAuthRequired();
+                return;
+            }
             throw new Error('Ошибка загрузки списка бэкапов');
         }
         
@@ -431,9 +553,20 @@ function renderBackupList(backups) {
 
 async function viewBackupContent(fileName) {
     try {
-        const response = await fetch(`/api/backup/content/${encodeURIComponent(fileName)}`);
+        if (!window.authService || !window.authService.isAuthenticated()) {
+            showError('Требуется авторизация');
+            return;
+        }
+
+        const response = await fetch(`/api/backup/content/${encodeURIComponent(fileName)}`, {
+            headers: window.authService.getAuthHeaders()
+        });
         
         if (!response.ok) {
+            if (response.status === 401) {
+                window.authService.logout();
+                throw new Error('Сессия истекла. Пожалуйста, войдите снова.');
+            }
             throw new Error('Ошибка загрузки содержимого бэкапа');
         }
         
@@ -450,11 +583,21 @@ async function deleteBackup(fileName) {
     }
     
     try {
+        if (!window.authService || !window.authService.isAuthenticated()) {
+            showError('Требуется авторизация');
+            return;
+        }
+
         const response = await fetch(`/api/backup/${encodeURIComponent(fileName)}`, {
-            method: 'DELETE'
+            method: 'DELETE',
+            headers: window.authService.getAuthHeaders()
         });
         
         if (!response.ok) {
+            if (response.status === 401) {
+                window.authService.logout();
+                throw new Error('Сессия истекла. Пожалуйста, войдите снова.');
+            }
             const error = await response.json();
             throw new Error(error.message || error.error || 'Ошибка удаления бэкапа');
         }

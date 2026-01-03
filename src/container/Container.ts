@@ -30,16 +30,6 @@ class Container {
 
     throw new Error(`Service ${String(identifier)} not found`);
   }
-
-  has(identifier: ServiceIdentifier): boolean {
-    return this.services.has(identifier) || this.factories.has(identifier);
-  }
-
-  clear(): void {
-    this.services.clear();
-    this.factories.clear();
-    this.singletons.clear();
-  }
 }
 
 export const container = new Container();
@@ -48,6 +38,9 @@ export const SERVICE_IDS = {
   StudentRepository: Symbol('StudentRepository'),
   StudentService: Symbol('StudentService'),
   BackupService: Symbol('BackupService'),
+  UserRepository: Symbol('UserRepository'),
+  RoleRepository: Symbol('RoleRepository'),
+  AuthService: Symbol('AuthService'),
   Logger: Symbol('Logger')
 } as const;
 

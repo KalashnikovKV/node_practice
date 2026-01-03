@@ -1,20 +1,25 @@
+import { Transaction } from 'sequelize';
 import { StudentAttributes, StudentCreationAttributes } from '../models/Student';
 
 export interface IStudentRepository {
-  findAll(): Promise<StudentAttributes[]>;
+  findAll(userId?: string, transaction?: Transaction): Promise<StudentAttributes[]>;
 
-  findById(id: string): Promise<StudentAttributes | null>;
+  findById(id: string, userId?: string, transaction?: Transaction): Promise<StudentAttributes | null>;
 
-  findByGroup(group: number | string): Promise<StudentAttributes[]>;
+  findByGroup(group: number | string, userId?: string, transaction?: Transaction): Promise<StudentAttributes[]>;
 
-  create(data: Omit<StudentCreationAttributes, 'id' | 'createdAt' | 'updatedAt'>): Promise<StudentAttributes>;
+  create(data: Omit<StudentCreationAttributes, 'createdAt' | 'updatedAt'>, transaction?: Transaction): Promise<StudentAttributes>;
 
-  update(id: string, data: Partial<Omit<StudentCreationAttributes, 'id'>>): Promise<StudentAttributes | null>;
+  bulkCreate(data: Omit<StudentCreationAttributes, 'createdAt' | 'updatedAt'>[], transaction?: Transaction): Promise<StudentAttributes[]>;
 
-  delete(id: string): Promise<boolean>;
+  update(id: string, data: Partial<Omit<StudentCreationAttributes, 'id'>>, transaction?: Transaction): Promise<StudentAttributes | null>;
+
+  delete(id: string, transaction?: Transaction): Promise<boolean>;
+
+  deleteAll(transaction?: Transaction): Promise<number>;
 
   count(): Promise<number>;
 
-  findAllWithAttributes(attributes: string[]): Promise<Partial<StudentAttributes>[]>;
+  findAllWithAttributes(attributes: (keyof StudentAttributes)[], transaction?: Transaction): Promise<Partial<StudentAttributes>[]>;
 }
 

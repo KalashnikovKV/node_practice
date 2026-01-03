@@ -1,6 +1,7 @@
 import { Sequelize } from 'sequelize';
 import { appConfig } from '../config/app.config';
 import { logger } from '../utils/logger';
+import { logError } from '../utils/errorLogger';
 
 const databaseUrl = appConfig.database.url;
 
@@ -31,7 +32,7 @@ export async function testConnection(): Promise<void> {
     await sequelize.authenticate();
     logger.info('Database connection has been established successfully.');
   } catch (error) {
-    logger.error('Unable to connect to the database', { error });
+    logError('Unable to connect to the database', error);
     throw error;
   }
 }

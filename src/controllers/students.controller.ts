@@ -3,20 +3,21 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { NotFoundError } from '../errors/AppError';
 import { getService, SERVICE_IDS } from '../container/setup';
 import { StudentService } from '../services/StudentService';
-
-function getStudentService(): StudentService {
-  return getService<StudentService>(SERVICE_IDS.StudentService);
-}
+import { getUserIdForAccess } from '../utils/authorization';
 
 export const studentsController = {
-  getAll: asyncHandler(async (_req: Request, res: Response) => {
-    const students = await getStudentService().getAllStudents();
+  getAll: asyncHandler(async (req: Request, res: Response) => {
+    const userId = getUserIdForAccess(req);
+    const studentService = getService<StudentService>(SERVICE_IDS.StudentService);
+    const students = await studentService.getAllStudents(userId);
     res.json(students);
   }),
 
   getById: asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params;
-    const student = await getStudentService().getStudentById(id);
+    const userId = getUserIdForAccess(req);
+    const studentService = getService<StudentService>(SERVICE_IDS.StudentService);
+    const student = await studentService.getStudentById(id, userId);
 
     if (!student) {
       throw new NotFoundError('Student', id);
@@ -27,23 +28,28 @@ export const studentsController = {
 
   getByGroup: asyncHandler(async (req: Request, res: Response) => {
     const { group } = req.params;
-    const students = await getStudentService().getStudentsByGroup(group);
+    const userId = getUserIdForAccess(req);
+    const studentService = getService<StudentService>(SERVICE_IDS.StudentService);
+    const students = await studentService.getStudentsByGroup(group, userId);
     res.json(students);
   }),
 
   getAverageAge: asyncHandler(async (_req: Request, res: Response) => {
-    const averageAge = await getStudentService().calculateAverageAge();
+    const studentService = getService<StudentService>(SERVICE_IDS.StudentService);
+    const averageAge = await studentService.calculateAverageAge();
     res.json({ averageAge });
   }),
 
   create: asyncHandler(async (req: Request, res: Response) => {
-    const student = await getStudentService().createStudent(req.body);
+    const studentService = getService<StudentService>(SERVICE_IDS.StudentService);
+    const student = await studentService.createStudent(req.body);
     res.status(201).json(student);
   }),
 
   update: asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params;
-    const student = await getStudentService().updateStudent(id, req.body);
+    const studentService = getService<StudentService>(SERVICE_IDS.StudentService);
+    const student = await studentService.updateStudent(id, req.body);
 
     if (!student) {
       throw new NotFoundError('Student', id);
@@ -54,7 +60,8 @@ export const studentsController = {
 
   delete: asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params;
-    const deleted = await getStudentService().deleteStudent(id);
+    const studentService = getService<StudentService>(SERVICE_IDS.StudentService);
+    const deleted = await studentService.deleteStudent(id);
 
     if (!deleted) {
       throw new NotFoundError('Student', id);
@@ -64,7 +71,8 @@ export const studentsController = {
   }),
 
   replaceAll: asyncHandler(async (req: Request, res: Response) => {
-    const students = await getStudentService().replaceAllStudents(req.body);
+    const studentService = getService<StudentService>(SERVICE_IDS.StudentService);
+    const students = await studentService.replaceAllStudents(req.body);
     res.json(students);
   })
 };

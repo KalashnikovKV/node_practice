@@ -6,6 +6,7 @@ export interface StudentAttributes {
   name: string;
   age: number;
   group: number | string;
+  userId: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -17,6 +18,7 @@ export class Student extends Model<StudentAttributes, StudentCreationAttributes>
   public name!: string;
   public age!: number;
   public group!: number | string;
+  public userId!: string;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
 }
@@ -49,6 +51,15 @@ Student.init(
       allowNull: false,
       validate: {
         notEmpty: true
+      }
+    },
+    userId: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      field: 'user_id',
+      references: {
+        model: 'users',
+        key: 'id'
       }
     }
   },

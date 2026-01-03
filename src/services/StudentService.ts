@@ -1,62 +1,87 @@
+import { Transaction } from 'sequelize';
 import { IStudentRepository } from '../repositories/IStudentRepository';
 import { StudentAttributes } from '../models/Student';
+import { IUserRepository } from '../repositories/IUserRepository';
+import { NotFoundError } from '../errors/AppError';
+import { randomUUID } from 'crypto';
+import { withTransaction } from '../utils/transaction';
 
 export class StudentService {
   private repository: IStudentRepository;
+  private userRepository: IUserRepository;
 
-  constructor(repository: IStudentRepository) {
+  constructor(repository: IStudentRepository, userRepository: IUserRepository) {
     this.repository = repository;
+    this.userRepository = userRepository;
   }
 
-  async getAllStudents(): Promise<StudentAttributes[]> {
-    return await this.repository.findAll();
+  async getAllStudents(userId?: string): Promise<StudentAttributes[]> {
+    if (userId !== undefined) {
+      this.validateUuid(userId, 'User');
+    }
+    return await this.repository.findAll(userId);
   }
 
-  async getStudentById(id: string): Promise<StudentAttributes | null> {
-    return await this.repository.findById(id);
+  async getStudentById(id: string, userId?: string): Promise<StudentAttributes | null> {
+    this.validateUuid(id, 'Student');
+    if (userId !== undefined) {
+      this.validateUuid(userId, 'User');
+    }
+    return await this.repository.findById(id, userId);
   }
 
-  async getStudentsByGroup(group: number | string): Promise<StudentAttributes[]> {
-    return await this.repository.findByGroup(group);
+  async getStudentsByGroup(group: number | string, userId?: string): Promise<StudentAttributes[]> {
+    if (userId !== undefined) {
+      this.validateUuid(userId, 'User');
+    }
+    return await this.repository.findByGroup(group, userId);
+  }
+
+  private validateUuid(id: string, resourceName: string): void {
+    if (!id || id.trim() === '') {
+      throw new NotFoundError(resourceName, id || '');
+    }
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(id)) {
+      throw new NotFoundError(resourceName, id);
+    }
+  }
+
+  private async validateUserExists(userId: string, transaction?: Transaction): Promise<void> {
+    this.validateUuid(userId, 'User');
+    const user = await this.userRepository.findByIdWithoutPassword(userId, transaction);
+    if (!user) {
+      throw new NotFoundError('User', userId);
+    }
   }
 
   async createStudent(data: Omit<StudentAttributes, 'id' | 'createdAt' | 'updatedAt'>): Promise<StudentAttributes> {
-    const newId = await this.generateNextId();
-    return await this.repository.create({
-      ...data,
-      id: newId
-    } as any);
-  }
+    return await withTransaction(async (transaction) => {
+      await this.validateUserExists(data.userId, transaction);
 
-  private async generateNextId(): Promise<string> {
-    const allStudents = await this.repository.findAll();
-    
-    if (allStudents.length === 0) {
-      return '1';
-    }
-
-    try {
-      const ids = allStudents
-        .map(s => parseInt(s.id, 10))
-        .filter(id => !isNaN(id));
-      
-      if (ids.length > 0) {
-        const maxId = Math.max(...ids);
-        return String(maxId + 1);
-      }
-    } catch {
-    }
-
-    const count = await this.repository.count();
-    return String(count + 1);
+      const newId = randomUUID();
+      return await this.repository.create({
+        ...data,
+        id: newId
+      }, transaction);
+    });
   }
 
   async updateStudent(id: string, data: Partial<Omit<StudentAttributes, 'id' | 'createdAt' | 'updatedAt'>>): Promise<StudentAttributes | null> {
-    return await this.repository.update(id, data);
+    this.validateUuid(id, 'Student');
+    return await withTransaction(async (transaction) => {
+      if (data.userId) {
+        await this.validateUserExists(data.userId, transaction);
+      }
+      return await this.repository.update(id, data, transaction);
+    });
   }
 
   async deleteStudent(id: string): Promise<boolean> {
-    return await this.repository.delete(id);
+    this.validateUuid(id, 'Student');
+    return await withTransaction(async (transaction) => {
+      return await this.repository.delete(id, transaction);
+    });
   }
 
   async calculateAverageAge(): Promise<number> {
@@ -67,25 +92,32 @@ export class StudentService {
     }
 
     const sum = students.reduce((acc, student) => {
-      const age = (student as any).age;
-      return acc + (typeof age === 'number' ? age : 0);
+      const age = 'age' in student && typeof student.age === 'number' ? student.age : 0;
+      return acc + age;
     }, 0);
     
     return sum / students.length;
   }
 
   async replaceAllStudents(students: Omit<StudentAttributes, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<StudentAttributes[]> {
-    const allStudents = await this.repository.findAll();
-    for (const student of allStudents) {
-      await this.repository.delete(student.id);
+    if (students.length === 0) {
+      return [];
     }
 
-    const createdStudents: StudentAttributes[] = [];
-    for (const studentData of students) {
-      const student = await this.createStudent(studentData);
-      createdStudents.push(student);
-    }
+    return await withTransaction(async (transaction) => {
+      const userIds = [...new Set(students.map(s => s.userId))];
+      for (const userId of userIds) {
+        await this.validateUserExists(userId, transaction);
+      }
 
-    return createdStudents;
+      await this.repository.deleteAll(transaction);
+
+      const studentsToCreate = students.map(studentData => ({
+        ...studentData,
+        id: randomUUID()
+      }));
+
+      return await this.repository.bulkCreate(studentsToCreate, transaction);
+    });
   }
 }

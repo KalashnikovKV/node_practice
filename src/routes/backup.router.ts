@@ -1,7 +1,13 @@
 import { Router } from 'express';
 import { backupController } from '../controllers/backup.controller';
+import { authenticate } from '../middleware/auth.middleware';
+import { requireMinRole } from '../middleware/role.middleware';
+import { UserRole } from '../types/UserRole';
 
 const router = Router();
+
+router.use(authenticate);
+router.use(requireMinRole(UserRole.TEACHER));
 
 router.post('/create', backupController.create);
 
