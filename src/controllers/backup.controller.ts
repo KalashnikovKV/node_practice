@@ -4,13 +4,9 @@ import { getService, SERVICE_IDS } from '../container/setup';
 import { BackupService } from '../services/BackupService';
 import { ValidationError } from '../errors/AppError';
 
-function getBackupService(): BackupService {
-  return getService<BackupService>(SERVICE_IDS.BackupService);
-}
-
 export const backupController = {
   create: asyncHandler(async (_req: Request, res: Response) => {
-    const backupService = getBackupService();
+    const backupService = getService<BackupService>(SERVICE_IDS.BackupService);
     await backupService.performBackup();
     
     res.json({
@@ -20,7 +16,7 @@ export const backupController = {
   }),
 
   start: asyncHandler(async (_req: Request, res: Response) => {
-    const backupService = getBackupService();
+    const backupService = getService<BackupService>(SERVICE_IDS.BackupService);
     backupService.start();
     
     res.json({
@@ -30,7 +26,7 @@ export const backupController = {
   }),
 
   stop: asyncHandler(async (_req: Request, res: Response) => {
-    const backupService = getBackupService();
+    const backupService = getService<BackupService>(SERVICE_IDS.BackupService);
     backupService.stop();
     
     res.json({
@@ -40,7 +36,7 @@ export const backupController = {
   }),
 
   getStatus: asyncHandler(async (_req: Request, res: Response) => {
-    const backupService = getBackupService();
+    const backupService = getService<BackupService>(SERVICE_IDS.BackupService);
     const status = backupService.getStatus();
     const backups = await backupService.getBackupList();
     
@@ -56,7 +52,7 @@ export const backupController = {
   }),
 
   getList: asyncHandler(async (_req: Request, res: Response) => {
-    const backupService = getBackupService();
+    const backupService = getService<BackupService>(SERVICE_IDS.BackupService);
     const backups = await backupService.getBackupList();
     
     res.json({
@@ -66,7 +62,7 @@ export const backupController = {
 
   getContent: asyncHandler(async (req: Request, res: Response) => {
     const { fileName } = req.params;
-    const backupService = getBackupService();
+    const backupService = getService<BackupService>(SERVICE_IDS.BackupService);
     
     if (!fileName.endsWith('.backup.json')) {
       throw new ValidationError('Invalid file name', { message: 'File must be a backup file' });
@@ -82,7 +78,7 @@ export const backupController = {
 
   delete: asyncHandler(async (req: Request, res: Response) => {
     const { fileName } = req.params;
-    const backupService = getBackupService();
+    const backupService = getService<BackupService>(SERVICE_IDS.BackupService);
     
     await backupService.deleteBackup(fileName);
     

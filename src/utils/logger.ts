@@ -12,10 +12,47 @@ class Logger {
     const prefix = `[${timestamp}] [${level.toUpperCase()}]`;
     
     if (data) {
-      return `${prefix} ${message} ${JSON.stringify(data, null, 2)}`;
+      try {
+        const safeData = this.sanitizeData(data);
+        return `${prefix} ${message} ${JSON.stringify(safeData, null, 2)}`;
+      } catch (e) {
+        return `${prefix} ${message} ${String(data)}`;
+      }
     }
     
     return `${prefix} ${message}`;
+  }
+
+  private sanitizeData(data: any): any {
+    if (data instanceof Error) {
+      return {
+        message: data.message,
+        stack: data.stack,
+        name: data.name
+      };
+    }
+    
+    if (typeof data === 'object' && data !== null) {
+      const seen = new WeakSet();
+      return JSON.parse(JSON.stringify(data, (_key, value) => {
+        if (typeof value === 'object' && value !== null) {
+          if (seen.has(value)) {
+            return '[Circular]';
+          }
+          seen.add(value);
+        }
+        if (value instanceof Error) {
+          return {
+            message: value.message,
+            stack: value.stack,
+            name: value.name
+          };
+        }
+        return value;
+      }));
+    }
+    
+    return data;
   }
 
   private log(level: LogLevel, message: string, data?: any): void {

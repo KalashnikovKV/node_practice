@@ -1,7 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import { Schema } from 'joi';
+import Joi from 'joi';
 import { validateData } from '../utils/validator';
 import { ValidationError } from '../errors/AppError';
+
+function formatValidationError(error: Joi.ValidationError): string {
+  return error.details.map(detail => detail.message).join(', ');
+}
 
 export function validate(schema: Schema) {
   return (req: Request, _res: Response, next: NextFunction): void => {
@@ -17,12 +22,19 @@ export function validate(schema: Schema) {
   };
 }
 
-function normalizeRequestBody(body: any): any {
-  if (!body || typeof body !== 'object') {
-    return body;
+interface NormalizedBody {
+  age?: number;
+  group?: string | number;
+  name?: string;
+  [key: string]: unknown;
+}
+
+function normalizeRequestBody(body: unknown): NormalizedBody {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return body as NormalizedBody;
   }
 
-  const normalized: any = { ...body };
+  const normalized: NormalizedBody = { ...body as Record<string, unknown> };
 
   if (normalized.age !== undefined) {
     if (typeof normalized.age === 'string') {
@@ -55,7 +67,12 @@ function normalizeRequestBody(body: any): any {
   }
 
   if (normalized.name !== undefined && typeof normalized.name === 'string') {
-    normalized.name = normalized.name.trim();
+    const trimmedName = normalized.name.trim();
+    if (trimmedName === '') {
+      delete normalized.name;
+    } else {
+      normalized.name = trimmedName;
+    }
   }
 
   return normalized;
@@ -73,7 +90,7 @@ export function validateParams(schema: Schema) {
     });
 
     if (error) {
-      const errorMessages = error.details.map(detail => detail.message).join(', ');
+      const errorMessages = formatValidationError(error);
       throw new ValidationError('Invalid parameters', { details: errorMessages });
     }
 
@@ -84,18 +101,20 @@ export function validateParams(schema: Schema) {
   };
 }
 
-function normalizeParams(params: any): any {
-  if (!params || typeof params !== 'object') {
-    return params;
+function normalizeParams(params: unknown): Record<string, string | undefined> {
+  if (!params || typeof params !== 'object' || Array.isArray(params)) {
+    return {};
   }
 
-  const normalized: any = {};
-  for (const key in params) {
-    if (params.hasOwnProperty(key)) {
-      const paramValue = params[key];
+  const normalized: Record<string, string | undefined> = {};
+  const paramsObj = params as Record<string, unknown>;
+  
+  for (const key in paramsObj) {
+    if (Object.prototype.hasOwnProperty.call(paramsObj, key)) {
+      const paramValue = paramsObj[key];
       normalized[key] = paramValue !== undefined && paramValue !== null 
         ? String(paramValue) 
-        : paramValue;
+        : undefined;
     }
   }
 

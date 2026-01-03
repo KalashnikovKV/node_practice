@@ -11,10 +11,74 @@
 </head>
 <body>
     <div class="container">
-        <h1>{{title}}</h1>
+        <div class="header-section">
+            <h1>{{title}}</h1>
+            <div class="auth-controls">
+                <div id="auth-section" style="display: none;">
+                    <span id="user-info" class="user-info"></span>
+                    <button id="logout-btn" class="btn btn-secondary" style="display: none;">Выйти</button>
+                </div>
+                <button id="login-btn" class="btn btn-primary">Войти</button>
+            </div>
+        </div>
         <div class="content">
             {{{body}}}
         </div>
     </div>
+
+    <div id="auth-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <span id="auth-modal-close" class="modal-close">&times;</span>
+            <div class="auth-tabs">
+                <button id="login-tab" class="auth-tab active">Вход</button>
+                <button id="register-tab" class="auth-tab">Регистрация</button>
+            </div>
+
+            <form id="login-form" class="auth-form">
+                <div class="form-group">
+                    <label class="form-label" for="login-email">Email</label>
+                    <input type="email" id="login-email" class="form-input" required placeholder="email@example.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="login-password">Пароль</label>
+                    <input type="password" id="login-password" class="form-input" required placeholder="Введите пароль">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Войти</button>
+            </form>
+
+            <form id="register-form" class="auth-form" style="display: none;">
+                <div class="form-group">
+                    <label class="form-label" for="register-name">Имя</label>
+                    <input type="text" id="register-name" class="form-input" required minlength="1" maxlength="100" placeholder="Введите имя">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="register-surname">Фамилия</label>
+                    <input type="text" id="register-surname" class="form-input" required minlength="1" maxlength="100" placeholder="Введите фамилию">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="register-email">Email</label>
+                    <input type="email" id="register-email" class="form-input" required placeholder="email@example.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="register-password">Пароль</label>
+                    <input type="password" id="register-password" class="form-input" required 
+                           placeholder="Минимум 8 символов, заглавные, строчные, цифры, символы">
+                    <small class="form-hint">Пароль должен содержать минимум 8 символов, включая заглавные и строчные буквы, цифры и символы</small>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="register-role">Роль</label>
+                    <select id="register-role" class="form-input" required>
+                        <option value="student">Студент</option>
+                        <option value="teacher">Преподаватель</option>
+                        <option value="admin">Администратор</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Зарегистрироваться</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
 </body>
 </html>

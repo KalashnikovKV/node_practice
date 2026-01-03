@@ -27,8 +27,8 @@ export function errorHandler(
   if (err instanceof SequelizeValidationError) {
     res.status(400).json({
       error: 'Database validation error',
-      details: err.errors.map((e: any) => ({
-        field: e.path,
+      details: err.errors.map((e) => ({
+        field: e.path || 'unknown',
         message: e.message
       }))
     });
