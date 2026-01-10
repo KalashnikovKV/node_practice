@@ -1,97 +1,91 @@
-type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+import winston from 'winston';
+import path from 'path';
+import { appConfig } from '../config/app.config';
+
+const logDir = path.join(process.cwd(), 'logs');
+
+const logFormat = winston.format.combine(
+  winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
+  winston.format.errors({ stack: true }),
+  winston.format.splat(),
+  winston.format.json()
+);
+
+const consoleFormat = winston.format.combine(
+  winston.format.colorize(),
+  winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
+  winston.format.printf(({ timestamp, level, message, ...meta }) => {
+    let msg = `${timestamp} [${level}]: ${message}`;
+    if (Object.keys(meta).length > 0) {
+      msg += ` ${JSON.stringify(meta, null, 2)}`;
+    }
+    return msg;
+  })
+);
+
+const transports: winston.transport[] = [];
+
+if (appConfig.isProduction) {
+  transports.push(
+    new winston.transports.File({
+      filename: path.join(logDir, 'combined.log'),
+      format: logFormat,
+      maxsize: 5242880,
+      maxFiles: 5
+    }),
+    new winston.transports.File({
+      filename: path.join(logDir, 'error.log'),
+      level: 'error',
+      format: logFormat,
+      maxsize: 5242880,
+      maxFiles: 5
+    })
+  );
+} else {
+  transports.push(
+    new winston.transports.Console({
+      format: consoleFormat
+    })
+  );
+}
+
+const winstonLogger = winston.createLogger({
+  level: appConfig.isDevelopment ? 'debug' : 'info',
+  format: logFormat,
+  defaultMeta: { service: 'students-management-api' },
+  transports,
+  exceptionHandlers: appConfig.isProduction
+    ? [
+        new winston.transports.File({
+          filename: path.join(logDir, 'exceptions.log')
+        })
+      ]
+    : [new winston.transports.Console({ format: consoleFormat })],
+  rejectionHandlers: appConfig.isProduction
+    ? [
+        new winston.transports.File({
+          filename: path.join(logDir, 'rejections.log')
+        })
+      ]
+    : [new winston.transports.Console({ format: consoleFormat })]
+});
 
 class Logger {
-  private isDevelopment: boolean;
-
-  constructor(isDevelopment: boolean = false) {
-    this.isDevelopment = isDevelopment;
-  }
-
-  private formatMessage(level: LogLevel, message: string, data?: any): string {
-    const timestamp = new Date().toISOString();
-    const prefix = `[${timestamp}] [${level.toUpperCase()}]`;
-    
-    if (data) {
-      try {
-        const safeData = this.sanitizeData(data);
-        return `${prefix} ${message} ${JSON.stringify(safeData, null, 2)}`;
-      } catch (e) {
-        return `${prefix} ${message} ${String(data)}`;
-      }
-    }
-    
-    return `${prefix} ${message}`;
-  }
-
-  private sanitizeData(data: any): any {
-    if (data instanceof Error) {
-      return {
-        message: data.message,
-        stack: data.stack,
-        name: data.name
-      };
-    }
-    
-    if (typeof data === 'object' && data !== null) {
-      const seen = new WeakSet();
-      return JSON.parse(JSON.stringify(data, (_key, value) => {
-        if (typeof value === 'object' && value !== null) {
-          if (seen.has(value)) {
-            return '[Circular]';
-          }
-          seen.add(value);
-        }
-        if (value instanceof Error) {
-          return {
-            message: value.message,
-            stack: value.stack,
-            name: value.name
-          };
-        }
-        return value;
-      }));
-    }
-    
-    return data;
-  }
-
-  private log(level: LogLevel, message: string, data?: any): void {
-    const formatted = this.formatMessage(level, message, data);
-    
-    switch (level) {
-      case 'debug':
-        if (this.isDevelopment) {
-          console.debug(formatted);
-        }
-        break;
-      case 'info':
-        console.info(formatted);
-        break;
-      case 'warn':
-        console.warn(formatted);
-        break;
-      case 'error':
-        console.error(formatted);
-        break;
-    }
-  }
-
   debug(message: string, data?: any): void {
-    this.log('debug', message, data);
+    winstonLogger.debug(message, data);
   }
 
   info(message: string, data?: any): void {
-    this.log('info', message, data);
+    winstonLogger.info(message, data);
   }
 
   warn(message: string, data?: any): void {
-    this.log('warn', message, data);
+    winstonLogger.warn(message, data);
   }
 
   error(message: string, data?: any): void {
-    this.log('error', message, data);
+    winstonLogger.error(message, data);
   }
 }
 
-export const logger = new Logger(process.env.NODE_ENV === 'development');
-
+export const logger = new Logger();
