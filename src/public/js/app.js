@@ -1,7 +1,12 @@
 const API_URL = '/api/students';
 
-document.addEventListener('DOMContentLoaded', () => {
-    if (!window.authService || !window.authService.isAuthenticated()) {
+function initApp() {
+    if (!window.authService) {
+        setTimeout(initApp, 50);
+        return;
+    }
+    
+    if (!window.authService.isAuthenticated()) {
         showAuthRequired();
         return;
     }
@@ -10,6 +15,10 @@ document.addEventListener('DOMContentLoaded', () => {
     loadStats();
     loadBackupStatus();
     setupFormHandler();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initApp();
 });
 
 function showAuthRequired() {

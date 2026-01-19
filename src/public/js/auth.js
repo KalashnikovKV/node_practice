@@ -21,7 +21,8 @@ class AuthService {
     }
 
     isAuthenticated() {
-        return !!this.token;
+        if (!this.token) return false;
+        return this.validateToken();
     }
 
     getToken() {
@@ -139,9 +140,27 @@ class AuthService {
             return null;
         }
     }
+
+    validateToken() {
+        if (!this.token) return false;
+        try {
+            const payload = JSON.parse(atob(this.token.split('.')[1]));
+            const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            if (payload.roleId && !uuidRegex.test(payload.roleId)) {
+                this.logout();
+                return false;
+            }
+            return true;
+        } catch (e) {
+            this.logout();
+            return false;
+        }
+    }
 }
 
 const authService = new AuthService();
+
+window.authService = authService;
 
 function showAuthModal(mode = 'login') {
     const modal = document.getElementById('auth-modal');
@@ -237,5 +256,4 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-window.authService = authService;
 window.showAuthModal = showAuthModal;
