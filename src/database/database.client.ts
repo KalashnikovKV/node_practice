@@ -11,10 +11,13 @@ if (!databaseUrl) {
 
 export const sequelize = new Sequelize(databaseUrl, {
   dialect: 'postgres',
-  logging: appConfig.isDevelopment ? logger.debug.bind(logger) : false,
+  logging: appConfig.isDevelopment ? (msg: string) => logger.debug(msg) : false,
   dialectOptions: {
     connectTimeout: 30000,
-    ssl: false,
+    ssl: databaseUrl.includes('pooler.supabase.com') ? {
+      require: true,
+      rejectUnauthorized: false
+    } : false,
   },
   pool: {
     max: 5,

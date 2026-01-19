@@ -26,6 +26,12 @@ async function seed(): Promise<void> {
         defaults: { id: roleData.id, name: roleData.name }
       });
 
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!created && !uuidRegex.test(role.id)) {
+        await role.update({ id: roleData.id });
+        logger.info(`Updated role ID for: ${role.name}`);
+      }
+
       if (created) {
         logger.info(`Created role: ${role.name}`);
       } else {
